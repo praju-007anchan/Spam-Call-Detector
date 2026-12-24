@@ -155,8 +155,8 @@ The benchmark dataset `dataset.csv` contains **800 phone call transcripts**:
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/praju-007anchan/Call-shield-using-ML-NLP.git
-cd Call-shield-using-ML-NLP
+git clone https://github.com/praju-007anchan/Spam-Call-Detector.git
+cd Spam-Call-Detector
 ```
 
 ### 2. Set Up a Virtual Environment (Recommended)
@@ -265,7 +265,7 @@ Returns evaluation metrics, confusion matrix values, and cross-validation perfor
 ## 📁 Repository Structure
 
 ```text
-Call-shield-using-ML-NLP/
+Spam-Call-Detector/
 │
 ├── app.py                             # Flask web application and API server
 ├── train_model.py                     # Reproducible ML training pipeline script
