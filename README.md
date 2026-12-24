@@ -5,7 +5,7 @@
 [![OpenAI Whisper](https://img.shields.io/badge/STT-OpenAI%20Whisper-orange.svg)](https://github.com/openai/whisper)
 [![Scikit-Learn](https://img.shields.io/badge/ML-Scikit--Learn%201.5.2-red.svg)](https://scikit-learn.org/)
 [![Holdout Accuracy](https://img.shields.io/badge/Holdout%20Accuracy-98.75%25-brightgreen.svg)]()
-[![ROC-AUC](https://img.shields.io/badge/ROC--AUC-0.9998-brightgreen.svg)]()
+[![ROC-AUC](https://img.shields.io/badge/ROC--AUC-0.9984-brightgreen.svg)]()
 
 > **CallShield** is an end-to-end Machine Learning (ML) and Natural Language Processing (NLP) web intelligence platform that detects fraudulent, scam, and spam phone calls from live microphone audio, audio recordings (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.webm`), or pasted transcripts in real time.
 
@@ -65,7 +65,7 @@
   * NLTK English stopwords removal & WordNet lemmatization
   * TF-IDF Vectorizer (`ngram_range=(1,2)`, `max_features=3000`, `min_df=2`)
   * Chi-Square Feature Selection: `SelectKBest(chi2, k=1500)`
-  * Tuned Classifier: **Logistic Regression (`C=10, max_iter=1000`)**
+  * Tuned Classifier: **Logistic Regression (`C=20, penalty="l2", solver="liblinear"`)**
 * **🎯 True Calibrated Confidence Scores**: Outputs actual continuous model probabilities via `predict_proba` (e.g. 98.8% spam probability) rather than hardcoded static training metrics.
 * **🔍 Suspicious Call Signal Extraction**: Scans transcripts for contextual risk markers:
   * **Urgency Signals**: *"immediately"*, *"within 24 hours"*, *"suspended"*, *"arrest"*, *"legal action"*
@@ -116,7 +116,7 @@
                                    │
                                    ▼
        ┌────────────────────────────────────────────────────────┐
-       │      Trained Logistic Regression Classifier (C=10)     │
+       │  Trained Logistic Regression (C=20, liblinear)         │
        │          (Evaluated alongside SVM, NB, RF, KNN)        │
        └───────────────────────────┬────────────────────────────┘
                                    │
@@ -132,21 +132,22 @@
 
 ## 📊 Dataset & Model Evaluation Benchmarks
 
-The model is trained on `dataset.csv` containing **800 real phone call transcripts**:
+The benchmark dataset `dataset.csv` contains **800 phone call transcripts**:
 * **Class 0 (Legitimate / Not Spam)**: 400 calls
 * **Class 1 (Spam / Fraud)**: 400 calls (221 Spam calls + 179 Fraudulent scam calls)
 * **Holdout Split**: 80% Train (640 calls) / 20% Holdout Test (160 calls), Stratified.
+* **Train-Only Augmentation**: 36 curated real-world examples from `supplemental_scam_calls.csv` (digital-arrest / crime-branch / customs / KYC scams and balanced legitimate calls) are appended strictly to the **training split** (676 total train samples). TF-IDF and Chi-Square feature selection are fit on the training split only; the 160-row `dataset.csv` holdout test set remains untouched.
 * **Target Leakage Prevention**: The `fraud` metadata column is strictly excluded from training features; predictions are derived exclusively from call transcripts.
 
 ### Holdout Performance Benchmark Comparison
 
 | Rank | Model Classifier | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Status |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🥇 | **Logistic Regression** | **98.75%** | **98.75%** | **98.75%** | **98.75%** | **0.9998** | **Active Deployed** |
-| 🥈 | **Naive Bayes (MultinomialNB)** | 98.75% | 98.75% | 98.75% | 98.75% | 0.9992 | Benchmark |
-| 🥉 | **Support Vector Machine (SVC)** | 98.75% | 98.75% | 98.75% | 98.75% | 0.9998 | Benchmark |
-| 4 | **Random Forest** | 97.50% | 98.72% | 96.25% | 97.47% | 0.9995 | Benchmark |
-| 5 | **K-Nearest Neighbors (KNN)** | 94.38% | 98.61% | 90.00% | 94.12% | 0.9845 | Benchmark |
+| 🥇 | **Logistic Regression (`C=20, liblinear`)** | **98.75%** | **98.75%** | **98.75%** | **98.75%** | **0.9984** | **Active Deployed** |
+| 🥈 | **Support Vector Machine (SVC)** | 98.75% | 98.75% | 98.75% | 98.75% | 0.9994 | Benchmark |
+| 🥉 | **Random Forest** | 98.75% | 98.75% | 98.75% | 98.75% | 0.9988 | Benchmark |
+| 4 | **Naive Bayes (MultinomialNB)** | 95.63% | 92.94% | 98.75% | 95.76% | 0.9964 | Benchmark |
+| 5 | **K-Nearest Neighbors (KNN)** | 93.13% | 91.57% | 95.00% | 93.25% | 0.9840 | Benchmark |
 
 ---
 
