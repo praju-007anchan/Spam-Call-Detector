@@ -24,7 +24,10 @@ for _res, _pkg in [("corpora/stopwords", "stopwords"), ("corpora/wordnet", "word
     try:
         nltk.data.find(_res)
     except LookupError:
-        nltk.download(_pkg, quiet=True)
+        try:
+            nltk.data.find(f"{_res}.zip")
+        except LookupError:
+            nltk.download(_pkg, quiet=True)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "callshield-secure-auth-secret-key-2026")
@@ -173,9 +176,15 @@ def extract_signals(text: str) -> dict:
             "closure",
             "legal action",
             "arrest",
+            "arrested",
             "digital arrest",
             "digitally arrested",
             "police",
+            "crime",
+            "crime branch",
+            "cyber crime",
+            "enforcement directorate",
+            "narcotics",
             "customs",
             "cbi",
             "warrant",
@@ -185,18 +194,25 @@ def extract_signals(text: str) -> dict:
             "refund",
             "prize",
             "cash",
+            "pay",
             "payment",
+            "amount",
+            "money",
             "bank",
             "loan",
             "credit",
             "reward",
             "funds",
             "transfer",
+            "deposit",
+            "upi",
             "fee",
             "cheque",
             "check",
             "bounce",
             "penalty",
+            "bail",
+            "settlement",
             "fine",
             "account",
             "transaction",
@@ -210,13 +226,18 @@ def extract_signals(text: str) -> dict:
             "card number",
             "cvv",
             "password",
+            "aadhaar",
+            "kyc",
             "confidential",
             "credentials",
         ),
     }
     counts = {}
     for group, kw_list in signal_groups.items():
-        found = [kw for kw in kw_list if kw in lowered]
+        found = [
+            kw for kw in kw_list
+            if re.search(rf"\b{re.escape(kw)}\b", lowered)
+        ]
         counts[group] = {
             "count": len(found),
             "matches": found,
@@ -472,7 +493,19 @@ def logout():
 @login_required
 def index():
     load_model_bundle()
-    return render_template("index.html", metrics_data=METRICS_DATA or {})
+    best_model_name = MODEL_BUNDLE.get("best_model_name", "Logistic Regression") if MODEL_BUNDLE else "Logistic Regression"
+    best_acc = 0.0
+    if MODEL_BUNDLE:
+        for m in MODEL_BUNDLE.get("metrics", []):
+            if m.get("model") == best_model_name:
+                best_acc = m.get("accuracy", 0.0)
+                break
+    return render_template(
+        "index.html",
+        metrics_data=METRICS_DATA or {},
+        best_model_name=best_model_name,
+        best_accuracy=best_acc,
+    )
 
 
 @app.route("/models")

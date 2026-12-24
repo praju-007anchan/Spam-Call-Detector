@@ -1122,6 +1122,12 @@ document.addEventListener('DOMContentLoaded', () => {
     showAlert(`Loaded "${scriptType.replace('_', ' ').toUpperCase()}" test script into manual editor. Click "Analyze Call" to evaluate!`, 'info');
   };
 
+  function formatConfidence(prob) {
+    const pct = Number(prob) * 100;
+    if (!Number.isFinite(pct)) return '0.0%';
+    return `${Math.min(99.9, Math.max(0.1, pct)).toFixed(1)}%`;
+  }
+
   function displayResults(data, isRestore = false) {
     resultSurface.classList.remove('hidden');
     if (placeholderSurface) {
@@ -1137,7 +1143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     verdictBanner.className = `verdict-banner ${isSpam ? 'spam' : 'legit'}`;
     verdictTag.textContent = isSpam ? 'CRITICAL ALERT' : 'VERIFIED LEGITIMATE';
     verdictTitle.textContent = isSpam ? 'SPAM' : 'NOT SPAM';
-    verdictConfidence.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+    verdictConfidence.textContent = formatConfidence(data.confidence);
 
     const verdictIcon = document.getElementById('verdict-icon');
     if (verdictIcon) {
@@ -1170,10 +1176,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (resultModelName) {
-      resultModelName.textContent = data.model_name ? `${data.model_name} (C=10, L2)` : 'Logistic Regression (C=10, L2)';
+      const mName = data.model_name || 'Logistic Regression';
+      resultModelName.textContent = mName === 'Logistic Regression' ? `${mName} (C=20, L2)` : mName;
     }
     if (resultConfRepeat) {
-      resultConfRepeat.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+      resultConfRepeat.textContent = formatConfidence(data.confidence);
     }
 
     // Transcript
@@ -1215,7 +1222,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${mSpam ? 'Spam' : 'Not Spam'}
               </span>
             </td>
-            <td class="mono font-semibold">${(m.confidence * 100).toFixed(1)}%</td>
+            <td class="mono font-semibold">${formatConfidence(m.confidence)}</td>
             <td class="mono text-muted">${(m.accuracy * 100).toFixed(1)}%</td>
             <td class="mono text-muted">${(m.f1_score * 100).toFixed(1)}%</td>
           </tr>
@@ -1311,7 +1318,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${isSpam ? 'Spam' : 'Not Spam'}
               </span>
             </td>
-            <td class="mono font-semibold">${(item.confidence * 100).toFixed(1)}%</td>
+            <td class="mono font-semibold">${formatConfidence(item.confidence)}</td>
           </tr>
         `;
       }).join('');
@@ -1334,7 +1341,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div style="text-align: right; flex-shrink: 0; margin-left: 12px;">
               <span class="tag-badge ${isSpam ? 'spam' : 'legit'}">${isSpam ? 'Spam' : 'Not Spam'}</span>
-              <div class="mono" style="font-size: 11px; margin-top: 2px; font-weight: 600;">${(item.confidence * 100).toFixed(1)}%</div>
+              <div class="mono" style="font-size: 11px; margin-top: 2px; font-weight: 600;">${formatConfidence(item.confidence)}</div>
             </div>
           </div>
         `;

@@ -1,6 +1,7 @@
 {
   "dataset_name": "dataset.csv",
   "total_records": 800,
+  "supplemental_train_records": 36,
   "target_variable": "spam_target",
   "labels_meaning": {
     "0,0": "Legitimate / Not Spam",
@@ -29,11 +30,11 @@
   "recommended_model": "Logistic Regression",
   "tuning_info": {
     "best_params": {
-      "C": 10,
+      "C": 20,
       "penalty": "l2",
-      "solver": "lbfgs"
+      "solver": "liblinear"
     },
-    "best_cv_f1": 0.9906,
+    "best_cv_f1": 0.9865,
     "test_accuracy": 0.9875,
     "test_f1": 0.9875
   },
@@ -44,7 +45,7 @@
       "precision": 0.9875,
       "recall": 0.9875,
       "f1_score": 0.9875,
-      "roc_auc": 0.9998,
+      "roc_auc": 0.9984,
       "confusion_matrix": [
         [
           79,
@@ -58,12 +59,12 @@
       "rank": 1
     },
     {
-      "model": "Naive Bayes",
+      "model": "Support Vector Machine",
       "accuracy": 0.9875,
       "precision": 0.9875,
       "recall": 0.9875,
       "f1_score": 0.9875,
-      "roc_auc": 0.9992,
+      "roc_auc": 0.9994,
       "confusion_matrix": [
         [
           79,
@@ -77,12 +78,12 @@
       "rank": 2
     },
     {
-      "model": "Support Vector Machine",
+      "model": "Random Forest",
       "accuracy": 0.9875,
       "precision": 0.9875,
       "recall": 0.9875,
       "f1_score": 0.9875,
-      "roc_auc": 0.9998,
+      "roc_auc": 0.9988,
       "confusion_matrix": [
         [
           79,
@@ -96,39 +97,39 @@
       "rank": 3
     },
     {
-      "model": "Random Forest",
-      "accuracy": 0.975,
-      "precision": 0.9872,
-      "recall": 0.9625,
-      "f1_score": 0.9747,
-      "roc_auc": 0.9995,
+      "model": "Naive Bayes",
+      "accuracy": 0.9563,
+      "precision": 0.9294,
+      "recall": 0.9875,
+      "f1_score": 0.9576,
+      "roc_auc": 0.9964,
       "confusion_matrix": [
         [
-          79,
-          1
+          74,
+          6
         ],
         [
-          3,
-          77
+          1,
+          79
         ]
       ],
       "rank": 4
     },
     {
       "model": "K-Nearest Neighbors",
-      "accuracy": 0.925,
-      "precision": 1.0,
-      "recall": 0.85,
-      "f1_score": 0.9189,
-      "roc_auc": 0.9856,
+      "accuracy": 0.9313,
+      "precision": 0.9157,
+      "recall": 0.95,
+      "f1_score": 0.9325,
+      "roc_auc": 0.984,
       "confusion_matrix": [
         [
-          80,
-          0
+          73,
+          7
         ],
         [
-          12,
-          68
+          4,
+          76
         ]
       ],
       "rank": 5

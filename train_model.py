@@ -68,7 +68,10 @@ for _res, _pkg in [("corpora/stopwords", "stopwords"), ("corpora/wordnet", "word
     try:
         nltk.data.find(_res)
     except LookupError:
-        nltk.download(_pkg, quiet=True)
+        try:
+            nltk.data.find(f"{_res}.zip")
+        except LookupError:
+            nltk.download(_pkg, quiet=True)
 
 stop_words = set(stopwords.words("english"))
 lemmatizer = WordNetLemmatizer()
@@ -102,9 +105,15 @@ def extract_signal_counts(text: str) -> dict:
             "closure",
             "legal action",
             "arrest",
+            "arrested",
             "digital arrest",
             "digitally arrested",
             "police",
+            "crime",
+            "crime branch",
+            "cyber crime",
+            "enforcement directorate",
+            "narcotics",
             "customs",
             "cbi",
             "warrant",
@@ -114,18 +123,25 @@ def extract_signal_counts(text: str) -> dict:
             "refund",
             "prize",
             "cash",
+            "pay",
             "payment",
+            "amount",
+            "money",
             "bank",
             "loan",
             "credit",
             "reward",
             "funds",
             "transfer",
+            "deposit",
+            "upi",
             "fee",
             "cheque",
             "check",
             "bounce",
             "penalty",
+            "bail",
+            "settlement",
             "fine",
             "account",
             "transaction",
@@ -139,13 +155,18 @@ def extract_signal_counts(text: str) -> dict:
             "card number",
             "cvv",
             "password",
+            "aadhaar",
+            "kyc",
             "confidential",
             "credentials",
         ),
     }
     counts = {}
     for group, kw_list in signal_groups.items():
-        found = [kw for kw in kw_list if kw in lowered]
+        found = [
+            kw for kw in kw_list
+            if re.search(rf"\b{re.escape(kw)}\b", lowered)
+        ]
         counts[group] = {
             "count": len(found),
             "matches": found,
@@ -249,31 +270,52 @@ def train_and_export():
     print(f"    Cleaned records ready for vectorization: {len(df)}")
 
     # =========================================================================
-    # [6] Feature Extraction (TF-IDF + Chi2 Feature Selection)
+    # [6] 80/20 Stratified Train / Test Split on untouched dataset.csv
+    # =========================================================================
+    print("\n[6] Splitting Benchmark Dataset (80% Train / 20% Test, Stratified on spam_target)...")
+    train_df, test_df = train_test_split(
+        df, test_size=0.20, random_state=42, stratify=df["spam_target"]
+    )
+    train_df = train_df.reset_index(drop=True)
+    test_df = test_df.reset_index(drop=True)
+    base_train_count = len(train_df)
+
+    # Optionally augment ONLY the training split with supplemental real-world scam & legit calls
+    supplemental_path = "supplemental_scam_calls.csv"
+    supplemental_count = 0
+    if os.path.exists(supplemental_path):
+        supp_df = pd.read_csv(supplemental_path)
+        s_spam_col = "spam" if "spam" in supp_df.columns else "is_spam"
+        supp_df["spam_target"] = supp_df[s_spam_col].apply(lambda s: 1 if s == 1 else 0)
+        supp_df["clean_text"] = supp_df["text"].apply(clean_text)
+        supp_df = supp_df[supp_df["clean_text"].str.len() > 0].reset_index(drop=True)
+        supplemental_count = len(supp_df)
+        train_df = pd.concat([train_df, supp_df[["text", "spam_target", "clean_text"]]], ignore_index=True)
+        print(f"    • Augmented TRAIN split only with {supplemental_count} records from {supplemental_path}")
+        print(f"    • Benchmark TEST split remains untouched ({len(test_df)} records from {dataset_path})")
+    else:
+        print(f"    • Train samples: {base_train_count} | Test samples: {len(test_df)}")
+
+    # =========================================================================
+    # [7] Feature Extraction (TF-IDF + Chi2 Feature Selection, fit on TRAIN only)
     # TARGET LEAKAGE PREVENTION:
     # The 'fraud' column is strictly NOT used as an input feature because it is
     # directly linked to the call labels. Features are generated purely from text!
     # =========================================================================
-    print("\n[6] Feature Extraction (Target Leakage Prevention Active):")
+    print("\n[7] Feature Extraction (Target Leakage Prevention Active, fit on train only):")
     print("    • Vectorizing call text via TF-IDF (1-2 ngrams, min_df=2, max_features=3000)...")
     tfidf = TfidfVectorizer(ngram_range=(1, 2), max_features=3000, min_df=2)
-    X_full = tfidf.fit_transform(df["clean_text"])
-    y = df["spam_target"].values
+    X_train_full = tfidf.fit_transform(train_df["clean_text"])
+    X_test_full = tfidf.transform(test_df["clean_text"])
+    y_train = train_df["spam_target"].values
+    y_test = test_df["spam_target"].values
 
-    k = min(1500, X_full.shape[1])
+    k = min(1500, X_train_full.shape[1])
     selector = SelectKBest(chi2, k=k)
-    X_selected = selector.fit_transform(X_full, y)
+    X_train = selector.fit_transform(X_train_full, y_train)
+    X_test = selector.transform(X_test_full)
     print(f"    • Chi-Square SelectKBest selected top k={k} text features.")
-    print(f"    • Final feature matrix shape: {X_selected.shape}")
-
-    # =========================================================================
-    # [7] 80/20 Stratified Train / Test Split on spam_target
-    # =========================================================================
-    print("\n[7] Splitting Data (80% Train / 20% Test, Stratified on spam_target)...")
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_selected, y, test_size=0.20, random_state=42, stratify=y
-    )
-    print(f"    • Train samples: {X_train.shape[0]} | Test samples: {X_test.shape[0]}")
+    print(f"    • Train samples: {X_train.shape[0]} | Test samples: {X_test.shape[0]} | Features: {X_train.shape[1]}")
 
     # =========================================================================
     # [8] Train 5 Candidate ML Models
@@ -286,7 +328,7 @@ def train_and_export():
     print("\n[8] Training & Evaluating 5 Candidate Binary Classifiers:")
     models = {
         "Logistic Regression": LogisticRegression(
-            C=10, max_iter=1000, random_state=42
+            C=20, penalty="l2", solver="liblinear", max_iter=1000, random_state=42
         ),
         "Naive Bayes": MultinomialNB(alpha=0.5),
         "Support Vector Machine": SVC(
@@ -389,6 +431,7 @@ def train_and_export():
     metrics_data = {
         "dataset_name": os.path.basename(dataset_path),
         "total_records": len(df),
+        "supplemental_train_records": supplemental_count,
         "target_variable": "spam_target",
         "labels_meaning": {
             "0,0": "Legitimate / Not Spam",
